@@ -16,7 +16,7 @@ use std::time::Duration;
 use log::{debug, error, info};
 use razer_battery_report::{self as librazer};
 
-use config::{APP_DISPLAY_NAME, AppConfig};
+use config::{AppConfig, APP_DISPLAY_NAME};
 use tao::{
     event::{Event, StartCause},
     event_loop::{ControlFlow, EventLoopBuilder},
@@ -98,7 +98,7 @@ fn main() -> anyhow::Result<()> {
 
     // Load icons
     debug!("Load icons...");
-    let icons = IconSet::load()?;
+    let icons = IconSet::load(config.icon_size)?;
 
     // Setup Event Loop
     let event_loop = EventLoopBuilder::<AppEvent>::with_user_event().build();
@@ -166,10 +166,7 @@ fn main() -> anyhow::Result<()> {
             // Critical Error
             Event::UserEvent(AppEvent::CriticalError(msg)) => {
                 error!("Critical error: {}", msg);
-                crate::notification::Notifier::send_blocking(
-                    "Critical Error",
-                    &msg,
-                );
+                crate::notification::Notifier::send_blocking("Critical Error", &msg);
                 *control_flow = ControlFlow::Exit;
             }
             // System shutdown/close

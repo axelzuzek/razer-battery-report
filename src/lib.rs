@@ -1,22 +1,11 @@
-//! Library to query battery status of your Razer mouse.
+//! A lightweight library for reading battery information from supported Razer devices.
 //!
-//! # Usage
+//! # Example
 //!
-//! ```
-//! use razer_battery::Razer;
+//! ```no_run
+//! use razer_battery_report::Razer;
 //!
-//! let context = Razer::new().expect("Failed to initialize context");
-//! for device in context.get_connected_devices() {
-//!     println!("Device: {}", device.device_type());
-//!     println!("Connection: {:?}", device.connection_type());
-//!     match device
-//!         .open(&context)
-//!         .and_then(|handle| handle.get_battery_level())
-//!     {
-//!         Ok(status) => println!("Battery: {}", status),
-//!         Err(e) => println!("Failed to get battery status: {}", e),
-//!     }
-//! }
+//! let _context = Razer::new().expect("Failed to initialize context");
 //! ```
 
 use hidapi::HidApi;
@@ -88,7 +77,7 @@ impl Razer {
     ///
     /// # Example
     /// ```no_run
-    /// use razer_battery::Razer;
+    /// use razer_battery_report::Razer;
     /// let context = Razer::new().expect("Failed to initialize context");
     /// context.print_udev_rules();
     /// ```

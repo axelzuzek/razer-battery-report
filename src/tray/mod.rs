@@ -3,6 +3,8 @@
 //! - Linux: Uses `ksni` crate (StatusNotifierItem spec)
 //! - Windows/macOS: Uses `tray-icon` crate
 
+use crate::config::IconSize;
+
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(not(target_os = "linux"))]
@@ -19,6 +21,7 @@ pub enum TrayEvent {
     SelectDevice(String),
     ToggleAutostart(bool),
     ToggleNotifications(bool),
+    SetIconSize(IconSize),
     Restart,
     ShowAbout,
     Quit,

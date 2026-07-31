@@ -4,7 +4,7 @@ use flexi_logger::{Cleanup, Criterion, Duplicate, FileSpec, Logger, Naming, Writ
 use log::Record;
 use std::path::PathBuf;
 
-use crate::config::{APP_NAME, LogLevel};
+use crate::config::{LogLevel, APP_NAME};
 
 /// Defines how the logger should output data.
 pub enum LogMode {
@@ -81,11 +81,7 @@ pub fn init(cli_level: Option<LogLevel>, config_level: LogLevel, mode: LogMode) 
 
             Logger::try_with_str(level.to_string())
                 .context(format!("Invalid log level: {}", level))?
-                .log_to_file(
-                    FileSpec::default()
-                        .directory(log_dir)
-                        .basename(APP_NAME),
-                )
+                .log_to_file(FileSpec::default().directory(log_dir).basename(APP_NAME))
                 // Keep last 5 files, rotate if > 1MB
                 .rotate(
                     Criterion::Size(1_000_000),

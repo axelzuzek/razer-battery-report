@@ -37,6 +37,31 @@ impl std::fmt::Display for LogLevel {
     }
 }
 
+/// Size of the percentage digits shown in the tray icon.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ValueEnum)]
+#[serde(rename_all = "lowercase")]
+pub enum IconSize {
+    Small,
+    Medium,
+    Large,
+}
+
+impl Default for IconSize {
+    fn default() -> Self {
+        Self::Medium
+    }
+}
+
+impl std::fmt::Display for IconSize {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Small => write!(f, "Small"),
+            Self::Medium => write!(f, "Medium"),
+            Self::Large => write!(f, "Large"),
+        }
+    }
+}
+
 /// Configuration structure holding user preferences.
 #[derive(Debug, Serialize, Deserialize, Clone)]
 #[serde(default)]
@@ -59,6 +84,9 @@ pub struct AppConfig {
     /// The device manually selected by the user to be shown in the tray.
     pub preferred_device: Option<DeviceType>,
 
+    /// Size of the percentage digits in the tray icon.
+    pub icon_size: IconSize,
+
     /// The logging level (off, error, warn, info, debug, trace).
     pub log_level: LogLevel,
 }
@@ -73,6 +101,7 @@ impl Default for AppConfig {
             low_battery_threshold: DEFAULT_LOW_BATTERY_THRESHOLD,
             critical_battery_threshold: DEFAULT_CRITICAL_BATTERY_THRESHOLD,
             preferred_device: None,
+            icon_size: IconSize::Medium,
             log_level: LogLevel::Info,
         }
     }

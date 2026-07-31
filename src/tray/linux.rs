@@ -1,8 +1,8 @@
-use std::sync::{Arc, RwLock, mpsc};
+use std::sync::{mpsc, Arc, RwLock};
 
 use log::error;
 
-use crate::config::{APP_DISPLAY_NAME, APP_NAME};
+use crate::config::{IconSize, APP_DISPLAY_NAME, APP_NAME};
 use crate::icon::IconSet;
 use crate::state::DeviceState;
 use crate::tray::TrayEvent;
@@ -14,7 +14,7 @@ pub struct AppTray {
 }
 
 impl AppTray {
-    pub fn new(autostart: bool, notifications: bool) -> anyhow::Result<Self> {
+    pub fn new(autostart: bool, notifications: bool, icon_size: IconSize) -> anyhow::Result<Self> {
         let (cmd_tx, cmd_rx) = mpsc::channel();
         let state = Arc::new(RwLock::new(TrayState {
             devices: Vec::new(),
@@ -24,6 +24,7 @@ impl AppTray {
             critical_threshold: 5,
             autostart_enabled: autostart,
             notifications_enabled: notifications,
+            icon_size,
         }));
 
         let tray = KsniTray::new(state.clone(), cmd_tx);
@@ -105,16 +106,14 @@ impl AppTray {
 
         let cmd_rx = self.cmd_rx.take().expect("command receiver already taken");
 
-        thread::spawn(move || {
-            loop {
-                match cmd_rx.recv() {
-                    Ok(event) => {
-                        let _ = proxy.send_event(AppEvent::TrayEvent(event));
-                    }
-                    Err(mpsc::RecvError) => {
-                        error!("Command channel closed, exiting receiver thread");
-                        break;
-                    }
+        thread::spawn(move || loop {
+            match cmd_rx.recv() {
+                Ok(event) => {
+                    let _ = proxy.send_event(AppEvent::TrayEvent(event));
+                }
+                Err(mpsc::RecvError) => {
+                    error!("Command channel closed, exiting receiver thread");
+                    break;
                 }
             }
         });
@@ -134,6 +133,12 @@ impl AppTray {
             let mut s = tray.state.write().unwrap();
             s.autostart_enabled = enabled;
         }));
+    }
+
+    pub fn set_icon_size(&self, size: IconSize) {
+        if let Ok(mut state) = self.state.write() {
+            state.icon_size = size;
+        }
     }
 
     pub fn set_notifications(&self, enabled: bool) {
@@ -161,6 +166,7 @@ pub struct TrayState {
     pub critical_threshold: u8,
     pub autostart_enabled: bool,
     pub notifications_enabled: bool,
+    pub icon_size: IconSize,
 }
 
 impl TrayState {
@@ -170,11 +176,16 @@ impl TrayState {
             return Some(icons.white.clone());
         }
 
-        let device = self.devices.iter().find(|d| {
-            Some(&d.path) == self.active_device_path.as_ref()
-        })?;
+        let device = self
+            .devices
+            .iter()
+            .find(|d| Some(&d.path) == self.active_device_path.as_ref())?;
 
-        Some(icons.get_icon(&device.status, self.low_threshold, self.critical_threshold).clone())
+        Some(
+            icons
+                .get_icon(&device.status, self.low_threshold, self.critical_threshold)
+                .clone(),
+        )
     }
 }
 
@@ -313,6 +324,34 @@ impl ksni::Tray for KsniTray {
                     let _ = cmd_tx_notif.send(TrayEvent::ToggleNotifications(!current));
                 }),
                 ..Default::default()
+            }
+            .into(),
+        );
+
+        let icon_size = self.state.read().unwrap().icon_size;
+        let cmd_tx_size = self.cmd_tx.clone();
+        items.push(
+            ksni::menu::RadioGroup {
+                selected: match icon_size {
+                    IconSize::Small => 0,
+                    IconSize::Medium => 1,
+                    IconSize::Large => 2,
+                },
+                select: Box::new(move |_tray: &mut Self, idx: usize| {
+                    let size = match idx {
+                        0 => IconSize::Small,
+                        2 => IconSize::Large,
+                        _ => IconSize::Medium,
+                    };
+                    let _ = cmd_tx_size.send(TrayEvent::SetIconSize(size));
+                }),
+                options: ["Icon size: Small", "Icon size: Medium", "Icon size: Large"]
+                    .into_iter()
+                    .map(|label| ksni::menu::RadioItem {
+                        label: label.into(),
+                        ..Default::default()
+                    })
+                    .collect(),
             }
             .into(),
         );

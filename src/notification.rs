@@ -77,7 +77,10 @@ fn build_macos_notification_script(summary: &str, body: &str) -> String {
 
 #[cfg(target_os = "macos")]
 fn escape_applescript(value: &str) -> String {
-    value.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', "\\n")
+    value
+        .replace('\\', "\\\\")
+        .replace('"', "\\\"")
+        .replace('\n', "\\n")
 }
 
 fn dispatch(
@@ -99,12 +102,16 @@ mod tests {
         let (started_tx, started_rx) = mpsc::channel();
         let (release_tx, release_rx) = mpsc::channel();
 
-        let handle = dispatch("summary".to_owned(), "body".to_owned(), move |summary, body| {
-            assert_eq!(summary, "summary");
-            assert_eq!(body, "body");
-            started_tx.send(()).expect("notify test start");
-            release_rx.recv().expect("notify test release");
-        });
+        let handle = dispatch(
+            "summary".to_owned(),
+            "body".to_owned(),
+            move |summary, body| {
+                assert_eq!(summary, "summary");
+                assert_eq!(body, "body");
+                started_tx.send(()).expect("notify test start");
+                release_rx.recv().expect("notify test release");
+            },
+        );
 
         started_rx
             .recv_timeout(Duration::from_secs(1))

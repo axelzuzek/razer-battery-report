@@ -56,7 +56,11 @@ impl DeviceStateManager {
 
         // Check for Connected or Updated devices
         for current in &current_devices {
-            if let Some(prev) = self.last_device_states.iter().find(|p| p.path == current.path) {
+            if let Some(prev) = self
+                .last_device_states
+                .iter()
+                .find(|p| p.path == current.path)
+            {
                 if config.notifications_enabled {
                     self.check_state_changes(
                         &current.device_type,
@@ -66,8 +70,8 @@ impl DeviceStateManager {
                     );
                 }
             } else if config.notifications_enabled {
-                    Notifier::send("Device Connected", &format!("{}", current.device_type));
-                }
+                Notifier::send("Device Connected", &format!("{}", current.device_type));
+            }
         }
 
         // Update internal state
@@ -110,10 +114,7 @@ impl DeviceStateManager {
                 if old_lvl.value() > config.low_battery_threshold
                     && new_lvl.value() <= config.low_battery_threshold
                 {
-                    Notifier::send(
-                        "Low Battery",
-                        &format!("{} is at {}", device_name, new_lvl),
-                    );
+                    Notifier::send("Low Battery", &format!("{} is at {}", device_name, new_lvl));
                 }
 
                 if old_lvl.value() > config.critical_battery_threshold

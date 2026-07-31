@@ -5,7 +5,7 @@ use auto_launch::AutoLaunchBuilder;
 use log::{debug, error, info};
 use razer_battery_report as librazer;
 
-use crate::config::{APP_NAME, AppConfig};
+use crate::config::{AppConfig, APP_NAME};
 use crate::icon::IconSet;
 use crate::state::{DeviceState, DeviceStateManager};
 use crate::tray::{AppTray, TrayEvent};
@@ -46,7 +46,11 @@ impl RazerApp {
         worker_tx: Sender<WorkerCommand>,
     ) -> anyhow::Result<Self> {
         // Init only tray menus, but not the icon yet (requires EventLoop).
-        let tray = AppTray::new(config.autostart_enabled, config.notifications_enabled)?;
+        let tray = AppTray::new(
+            config.autostart_enabled,
+            config.notifications_enabled,
+            config.icon_size,
+        )?;
 
         Ok(Self {
             config,
@@ -129,6 +133,21 @@ impl RazerApp {
                 }
                 self.tray.set_notifications(enabled);
             }
+            TrayEvent::SetIconSize(size) => {
+                info!("Icon size changed: {}", size);
+                match IconSet::load(size) {
+                    Ok(icons) => {
+                        self.icons = icons;
+                        self.config.icon_size = size;
+                        if let Err(e) = self.config.save() {
+                            error!("Failed to save config: {}", e);
+                        }
+                        self.tray.set_icon_size(size);
+                        self.update_tray_view();
+                    }
+                    Err(e) => error!("Failed to render tray icons: {}", e),
+                }
+            }
             TrayEvent::Restart => {
                 info!("Restarting application...");
                 if let Ok(exe) = env::current_exe() {
@@ -170,7 +189,10 @@ impl RazerApp {
 
     fn set_active_device(&mut self, path: String) {
         if let Some(device) = self.last_known_status.iter().find(|d| d.path == path) {
-            info!("User selected device: {} ({})", device.device_type, device.path);
+            info!(
+                "User selected device: {} ({})",
+                device.device_type, device.path
+            );
             self.active_device_path = Some(device.path.clone());
 
             // Persist config
@@ -221,7 +243,10 @@ impl RazerApp {
                     .find(|d| d.device_type == pref_type)
                 {
                     self.active_device_path = Some(device.path.clone());
-                    info!("Auto-selected preferred device: {} ({})", pref_type, device.path);
+                    info!(
+                        "Auto-selected preferred device: {} ({})",
+                        pref_type, device.path
+                    );
                     return;
                 }
             }
@@ -229,7 +254,10 @@ impl RazerApp {
             // Fallback: pick the first available
             if let Some(device) = self.last_known_status.first() {
                 self.active_device_path = Some(device.path.clone());
-                info!("Auto-selected active device: {} ({})", device.device_type, device.path);
+                info!(
+                    "Auto-selected active device: {} ({})",
+                    device.device_type, device.path
+                );
             } else {
                 self.active_device_path = None;
             }

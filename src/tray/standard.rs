@@ -2,13 +2,15 @@ use std::collections::HashMap;
 
 use anyhow::Context;
 use tray_icon::{
-    menu::{CheckMenuItem, Menu, MenuItem, MenuEvent, PredefinedMenuItem},
+    menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem},
     TrayIcon, TrayIconBuilder,
 };
 
+use crate::config::IconSize;
 use crate::icon::IconSet;
 use crate::state::DeviceState;
 use crate::tray::TrayEvent;
+use crate::APP_DISPLAY_NAME;
 
 /// Windows/macOS tray implementation using tray-icon.
 pub struct AppTray {
@@ -17,22 +19,38 @@ pub struct AppTray {
     device_items: HashMap<String, CheckMenuItem>,
     autostart_item: CheckMenuItem,
     notifications_item: CheckMenuItem,
+    icon_size_small_item: CheckMenuItem,
+    icon_size_medium_item: CheckMenuItem,
+    icon_size_large_item: CheckMenuItem,
     restart_item: MenuItem,
     about_item: MenuItem,
     quit_item: MenuItem,
 }
 
 impl AppTray {
-    pub fn new(autostart: bool, notifications: bool) -> anyhow::Result<Self> {
+    pub fn new(autostart: bool, notifications: bool, icon_size: IconSize) -> anyhow::Result<Self> {
         let tray_menu = Menu::new();
 
         // Static menu skeleton (device items inserted at index 0 above the first separator)
         tray_menu.append(&PredefinedMenuItem::separator())?;
         let autostart_item = CheckMenuItem::new("Autostart", true, autostart, None);
         tray_menu.append(&autostart_item)?;
-        let notifications_item =
-            CheckMenuItem::new("Notifications", true, notifications, None);
+        let notifications_item = CheckMenuItem::new("Notifications", true, notifications, None);
         tray_menu.append(&notifications_item)?;
+        tray_menu.append(&PredefinedMenuItem::separator())?;
+        let icon_size_small_item =
+            CheckMenuItem::new("Icon size: Small", true, icon_size == IconSize::Small, None);
+        let icon_size_medium_item = CheckMenuItem::new(
+            "Icon size: Medium",
+            true,
+            icon_size == IconSize::Medium,
+            None,
+        );
+        let icon_size_large_item =
+            CheckMenuItem::new("Icon size: Large", true, icon_size == IconSize::Large, None);
+        tray_menu.append(&icon_size_small_item)?;
+        tray_menu.append(&icon_size_medium_item)?;
+        tray_menu.append(&icon_size_large_item)?;
         tray_menu.append(&PredefinedMenuItem::separator())?;
         let restart_item = MenuItem::new("Restart", true, None);
         tray_menu.append(&restart_item)?;
@@ -48,6 +66,9 @@ impl AppTray {
             device_items: HashMap::new(),
             autostart_item,
             notifications_item,
+            icon_size_small_item,
+            icon_size_medium_item,
+            icon_size_large_item,
             restart_item,
             about_item,
             quit_item,
@@ -129,6 +150,15 @@ impl AppTray {
         self.notifications_item.set_checked(enabled);
     }
 
+    pub fn set_icon_size(&self, size: IconSize) {
+        self.icon_size_small_item
+            .set_checked(size == IconSize::Small);
+        self.icon_size_medium_item
+            .set_checked(size == IconSize::Medium);
+        self.icon_size_large_item
+            .set_checked(size == IconSize::Large);
+    }
+
     /// Process a tray-icon MenuEvent and return the corresponding TrayEvent.
     pub fn process_menu_event(&self, event: &MenuEvent) -> Option<TrayEvent> {
         if event.id == self.quit_item.id() {
@@ -147,6 +177,15 @@ impl AppTray {
             return Some(TrayEvent::ToggleNotifications(
                 self.notifications_item.is_checked(),
             ));
+        }
+        if event.id == self.icon_size_small_item.id() {
+            return Some(TrayEvent::SetIconSize(IconSize::Small));
+        }
+        if event.id == self.icon_size_medium_item.id() {
+            return Some(TrayEvent::SetIconSize(IconSize::Medium));
+        }
+        if event.id == self.icon_size_large_item.id() {
+            return Some(TrayEvent::SetIconSize(IconSize::Large));
         }
 
         for (path, item) in &self.device_items {
